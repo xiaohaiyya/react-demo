@@ -1,24 +1,30 @@
 import { useState, useEffect } from 'react';
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 function App() {
-  // 状态管理：待办列表、新增标题、加载状态
+  // 核心状态
   const [todos, setTodos] = useState([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(true);
+  // 新增编辑相关状态
+  const [editingId, setEditingId] = useState(null); // 正在编辑的待办ID
+  const [editTitle, setEditTitle] = useState('');   // 编辑的标题内容
+  const [editLoading, setEditLoading] = useState(false); // 编辑加载状态
 
-  // 初始化：获取所有待办（对接 /api/todos GET）
+  // 1. 获取所有待办
   useEffect(() => {
     const fetchTodos = async () => {
       try {
         const res = await fetch('http://localhost:5000/api/todos');
         const data = await res.json();
         if (data.code === 200) {
-          setTodos(data.data); // 适配后端返回的 data 字段
+          setTodos(data.data);
         } else {
-          alert(`获取待办失败：${data.msg}`);
+          toast.error(`获取待办失败：${data.msg}`);
         }
       } catch (err) {
-        alert(`网络错误：${err.message}`);
+        toast.error(`网络错误：${err.message}`);
       } finally {
         setLoading(false);
       }
@@ -26,74 +32,119 @@ function App() {
     fetchTodos();
   }, []);
 
-  // 新增待办（对接 /api/todos POST）
+  // 2. 新增待办
   const addTodo = async (e) => {
     e.preventDefault();
     const title = newTitle.trim();
     if (!title) {
-      alert('标题不能为空！');
+      toast.warning('标题不能为空！');
       return;
     }
 
     try {
-      const res = await fetch('http://localhost:5000/api/todos', {
+      const res = await fetch('http://localhost:5000/api/todos', { // 替换成你的IP
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }) // 适配后端需要的 title 字段
+        body: JSON.stringify({ title })
       });
       const data = await res.json();
       if (data.code === 200) {
-        // 新增成功后重新获取列表（保证数据最新）
-        const resRefresh = await fetch('http://localhost:5000/api/todos');
+        toast.success('添加成功！');
+        // 重新获取列表
+        const resRefresh = await fetch('http://localhost:5000/api/todos'); // 替换成你的IP
         const dataRefresh = await resRefresh.json();
         setTodos(dataRefresh.data);
-        setNewTitle(''); // 清空输入框
+        setNewTitle('');
       } else {
-        alert(`添加失败：${data.msg}`);
+        toast.error(`添加失败：${data.msg}`);
       }
     } catch (err) {
-      alert(`添加失败：${err.message}`);
+      toast.error(`添加失败：${err.message}`);
     }
   };
 
-  // 切换待办状态（对接 /api/todos/:id/toggle PUT）
+  // 3. 切换待办状态
   const toggleTodo = async (todoId) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/todos/${todoId}/toggle`, {
+      const res = await fetch(`http://localhost:5000/api/todos/${todoId}/toggle`, { // 替换成你的IP
         method: 'PUT'
       });
       const data = await res.json();
       if (data.code === 200) {
-        // 本地更新状态（避免重复请求）
         setTodos(todos.map(todo => 
           todo.id === todoId ? { ...todo, completed: !todo.completed } : todo
         ));
       } else {
-        alert(`更新状态失败：${data.msg}`);
+        toast.error(`更新状态失败：${data.msg}`);
       }
     } catch (err) {
-      alert(`更新失败：${err.message}`);
+      toast.error(`更新失败：${err.message}`);
     }
   };
 
-  // 删除待办（对接 /api/todos/:id DELETE）
+  // 4. 删除待办
   const deleteTodo = async (todoId) => {
     if (!confirm('确定要删除这个待办吗？')) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/todos/${todoId}`, {
+      const res = await fetch(`http://localhost:5000/api/todos/${todoId}`, { // 替换成你的IP
         method: 'DELETE'
       });
       const data = await res.json();
       if (data.code === 200) {
-        // 删除成功后过滤列表
+        toast.success('删除成功！');
         setTodos(todos.filter(todo => todo.id !== todoId));
       } else {
-        alert(`删除失败：${data.msg}`);
+        toast.error(`删除失败：${data.msg}`);
       }
     } catch (err) {
-      alert(`删除失败：${err.message}`);
+      toast.error(`删除失败：${err.message}`);
     }
+  };
+
+  // 5. 新增：进入编辑模式
+  const enterEditMode = (todo) => {
+    setEditingId(todo.id);
+    setEditTitle(todo.title); // 回显原有标题
+  };
+
+  // 6. 新增：提交编辑
+  const submitEdit = async (todoId) => {
+    const title = editTitle.trim();
+    if (!title) {
+      toast.warning('标题不能为空！');
+      return;
+    }
+
+    setEditLoading(true);
+    try {
+      const res = await fetch(`http://localhost:5000/api/todos/${todoId}/edit`, { // 替换成你的IP
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      const data = await res.json();
+      if (data.code === 200) {
+        toast.success('编辑成功！');
+        setEditingId(null); // 退出编辑模式
+        // 重新获取最新列表
+        const resRefresh = await fetch('http://localhost:5000/api/todos'); // 替换成你的IP
+        const dataRefresh = await resRefresh.json();
+        setTodos(dataRefresh.data);
+      } else {
+        toast.error(`编辑失败：${data.msg}`);
+      }
+    } catch (err) {
+      toast.error(`编辑失败：${err.message}`);
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  // 7. 新增：取消编辑
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditTitle('');
   };
 
   // 加载中提示
@@ -162,16 +213,70 @@ function App() {
                 onChange={() => toggleTodo(todo.id)}
                 style={{ marginRight: '10px', width: '18px', height: '18px' }}
               />
-              {/* 待办标题（完成则划线） */}
-              <span
-                style={{
-                  flex: 1,
-                  textDecoration: todo.completed ? 'line-through' : 'none',
-                  color: todo.completed ? '#7f8c8d' : '#2c3e50'
-                }}
-              >
-                {todo.title}
-              </span>
+
+              {/* 核心修改：编辑模式/普通模式切换 */}
+              {editingId === todo.id ? (
+                // 编辑模式：输入框 + 确认/取消按钮
+                <div style={{ flex: 1, display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: '6px',
+                      border: '1px solid #3498db',
+                      borderRadius: '4px',
+                      outline: 'none'
+                    }}
+                    autoFocus // 进入编辑时自动聚焦
+                  />
+                  <button
+                    onClick={() => submitEdit(todo.id)}
+                    disabled={editLoading}
+                    style={{
+                      padding: '6px 10px',
+                      background: '#2ecc71',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '12px'
+                    }}
+                  >
+                    {editLoading ? '保存中...' : '保存'}
+                  </button>
+                  <button
+                    onClick={cancelEdit}
+                    style={{
+                      padding: '6px 10px',
+                      background: '#95a5a6',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '12px'
+                    }}
+                  >
+                    取消
+                  </button>
+                </div>
+              ) : (
+                // 普通模式：标题（点击可编辑）
+                <span
+                  onClick={() => enterEditMode(todo)}
+                  style={{
+                    flex: 1,
+                    textDecoration: todo.completed ? 'line-through' : 'none',
+                    color: todo.completed ? '#7f8c8d' : '#2c3e50',
+                    cursor: 'pointer', // 鼠标悬浮显示手型
+                    padding: '6px 0'
+                  }}
+                >
+                  {todo.title}
+                </span>
+              )}
+
               {/* 创建时间 */}
               <span style={{ marginRight: '10px', fontSize: '12px', color: '#95a5a6' }}>
                 {todo.created_at}
@@ -195,6 +300,9 @@ function App() {
           ))
         )}
       </div>
+
+      {/* 提示组件容器 */}
+      <ToastContainer position="top-right" autoClose={2000} />
     </div>
   );
 }
