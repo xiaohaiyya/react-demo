@@ -10,12 +10,15 @@ function App() {
   const [editTitle, setEditTitle] = useState('');
   const [editLoading, setEditLoading] = useState(false);
 
+  // 先用本地域名，后续替换为 Replit 后端实际域名！！！
+  const API_BASE_URL = 'http://127.0.0.1:5000';
+
   // 1. 获取所有待办
   useEffect(() => {
     const fetchTodos = async () => {
       try {
-        // 本地测试用 localhost，局域网测试替换为你的IP
-        const res = await fetch('http://localhost:5000/api/todos');
+        // 替换为 Replit 后端接口
+        const res = await fetch(`${API_BASE_URL}/api/todos`);
         const data = await res.json();
         if (data.code === 200) {
           setTodos(data.data);
@@ -29,9 +32,9 @@ function App() {
       }
     };
     fetchTodos();
-  }, []);
+  }, [API_BASE_URL]);
 
-  // 2. 新增待办
+  // 2. 新增待办（核心修复：兼容 200/201 状态码）
   const addTodo = async (e) => {
     e.preventDefault();
     const title = newTitle.trim();
@@ -41,16 +44,19 @@ function App() {
     }
 
     try {
-      const res = await fetch('http://localhost:5000/api/todos', {
+      // 替换为 Replit 后端接口
+      const res = await fetch(`${API_BASE_URL}/api/todos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title })
       });
       const data = await res.json();
-      if (data.code === 200) {
+      
+      // ========== 关键修复：从只判断 200 改为兼容 200/201 ==========
+      if (data.code === 200 || data.code === 201) {
         alert('添加成功！');
         // 重新获取列表
-        const resRefresh = await fetch('http://localhost:5000/api/todos');
+        const resRefresh = await fetch(`${API_BASE_URL}/api/todos`);
         const dataRefresh = await resRefresh.json();
         setTodos(dataRefresh.data);
         setNewTitle('');
@@ -65,7 +71,8 @@ function App() {
   // 3. 切换待办状态
   const toggleTodo = async (todoId) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/todos/${todoId}/toggle`, {
+      // 替换为 Replit 后端接口
+      const res = await fetch(`${API_BASE_URL}/api/todos/${todoId}/toggle`, {
         method: 'PUT'
       });
       const data = await res.json();
@@ -86,7 +93,8 @@ function App() {
     if (!confirm('确定要删除这个待办吗？')) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/todos/${todoId}`, {
+      // 替换为 Replit 后端接口
+      const res = await fetch(`${API_BASE_URL}/api/todos/${todoId}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -117,7 +125,8 @@ function App() {
 
     setEditLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/todos/${todoId}/edit`, {
+      // 替换为 Replit 后端接口
+      const res = await fetch(`${API_BASE_URL}/api/todos/${todoId}/edit`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title })
@@ -127,7 +136,7 @@ function App() {
         alert('编辑成功！');
         setEditingId(null);
         // 重新获取最新列表
-        const resRefresh = await fetch('http://localhost:5000/api/todos');
+        const resRefresh = await fetch(`${API_BASE_URL}/api/todos`);
         const dataRefresh = await resRefresh.json();
         setTodos(dataRefresh.data);
       } else {
